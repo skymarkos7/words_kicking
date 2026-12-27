@@ -1,20 +1,53 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bouncing Words</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Words Kicking: the English words I know that I know</title>
+<meta name="description" content="Every English word I know that I know, bouncing around an old TV. Each year there are more of them, and by 2024 they no longer fit on the screen.">
+<meta name="author" content="Marcos Mata">
+<meta name="theme-color" content="#0b0d14">
+<meta property="og:title" content="Words Kicking">
+<meta property="og:description" content="Every English word I know that I know, bouncing around an old TV.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://skymarkos7.github.io/words_kicking/img/previa.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icone-180.png">
+<link rel="preload" href="fontes/archivo-largo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="js/pagina.js"></script>
 </head>
 <body>
-  <h1 class="title">Words i know that i know</h1>
-  <div id="container"></div>
-  <div id="menu">
-    <span class="menu-item" onclick="changeYear(2015)">2015</span>
-    <span class="menu-item" onclick="changeYear(2022)">2022</span>
-    <span class="menu-item" onclick="changeYear(2023)">2023</span>
-    <span class="menu-item" onclick="changeYear(2024)">2024</span>
-  </div>
-  <script src="script.js"></script>
+<canvas id="sala" role="img" aria-label="A living room at night. On an old tube TV, English words drift and bounce off each other and off the edges of the screen, changing colour like the DVD logo. Their light colours the whole room."></canvas>
+
+<div class="camera">
+<main>
+  <header class="titulo" data-muro>
+    <h1><span id="total">61</span> <span class="frase">words I know that I know</span></h1>
+    <p id="nota" aria-live="polite">Every English word I am sure of, year after year.</p>
+    <form id="caderno" hidden autocomplete="off">
+      <label for="palavra">A word you know that you know</label>
+      <div class="linha"><input id="palavra" maxlength="400" enterkeyhint="done" autocapitalize="none" spellcheck="false" placeholder="type a word"><button type="submit">Add</button></div>
+      <p class="acoes"><button type="button" id="copiar">Copy my list</button> <button type="button" id="apagar">Start over</button></p>
+    </form>
+  </header>
+
+  <fieldset class="anos">
+    <legend class="so-leitor">Year. One line for each word known by then.</legend>
+  </fieldset>
+</main>
+
+<p class="dica" id="dica" data-muro><span id="como">Click a word to kick it, or type it.</span> <span id="cantos"></span></p>
+</div>
+
+<div class="botoes" data-muro>
+  <button type="button" id="som" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="onda" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="mudo" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
+  <button type="button" id="pausa" aria-pressed="false" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pausar" d="M8.5 6v12M15.5 6v12"/><path class="tocar" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+</div>
+
+<section class="so-leitor" aria-label="The words"><ol id="lista"></ol></section>
+
+<noscript><style>canvas#sala{opacity:1;background:url(img/l-parada.webp) 70% 50%/cover}@media (orientation:portrait){canvas#sala{background-image:url(img/p-parada.webp)}}.anos,.dica,.botoes{display:none}</style><p class="aviso">This page needs JavaScript to make the words bounce. The list lives in <a href="js/palavras.js">js/palavras.js</a>.</p></noscript>
 </body>
 </html>

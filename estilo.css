@@ -1,0 +1,96 @@
+@font-face { font-family: Archivo; font-style: italic; font-weight: 900; font-display: block; src: url(fontes/archivo-largo.woff2) format('woff2'); }
+@font-face { font-family: 'Archivo Texto'; font-weight: 480 700; font-display: swap; src: url(fontes/archivo-texto.woff2) format('woff2'); }
+@font-face { font-family: VT323; font-display: block; src: url(fontes/vt323.woff2) format('woff2'); }
+
+:root { --papel: #fbf3e4; --fraco: #cfcbd2; --cor: #ff8a5c; --noite: #0b0d14; --passo: clamp(2.2px, .37vh, 4.6px); color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html { height: 100%; background: var(--noite); }
+body { min-height: 100%; min-height: 100dvh; overflow: hidden; background: var(--noite); color: var(--papel); font: 500 17px/1.5 'Archivo Texto', system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+canvas#sala { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.1s ease; touch-action: manipulation; }
+.pronta canvas#sala { opacity: 1; }
+.sobre-palavra canvas#sala { cursor: pointer; }
+.plana, .plana > * { position: fixed; inset: 0; overflow: hidden; transform-origin: 0 0; }
+.plana > img, .plana > .tubo { inset: auto; max-width: none; } .plana > .tubo { border-radius: 8% / 11%; }
+.plana span { position: absolute; left: 0; top: 0; font: italic 900 1em/1 Archivo, sans-serif; white-space: nowrap; text-shadow: 0 0 .5em currentColor; }
+.plana .frente span { text-shadow: .03em .06em 0 rgb(0 0 0 / .45); }
+.plana .tubo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.camera { position: fixed; inset: 0; z-index: 1; transform-origin: 0 0; pointer-events: none; }
+main, .dica { position: absolute; }
+.botoes { position: fixed; z-index: 2; }
+main > * { pointer-events: auto; }
+
+/* ------------------------------------------------ em pé de computador: texto à esquerda, na parede vazia */
+main { left: clamp(28px, 4.6vw, 104px); top: 0; bottom: 0; width: min(31vw, 560px); display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 3.6vh, 48px); padding-bottom: 11vh; }
+h1 { font: italic 900 clamp(26px, 2.75vw, 54px)/1.06 Archivo, sans-serif; letter-spacing: -.012em; text-wrap: balance; will-change: transform; }
+#total { display: block; width: max-content; font-size: clamp(104px, 11.4vw, 232px); line-height: .78; letter-spacing: -.045em; margin: 0 0 .06em -.05em; font-variant-numeric: lining-nums; color: var(--papel); }
+.frase { display: block; }
+#nota { max-width: 30ch; margin-top: 1.1em; font-size: clamp(16px, 1.2vw, 21px); line-height: 1.45; color: var(--fraco); min-height: 2.9em; text-wrap: pretty; }
+
+/* o seletor de anos: um risco para cada palavra */
+.anos { border: 0; padding: 0; min-width: 0; display: flex; align-items: flex-end; gap: clamp(8px, .9vw, 16px); }
+.ano { appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 10px 0 8px; flex: 1 1 0; min-width: 0; max-width: 72px; cursor: pointer; display: grid; justify-items: stretch; gap: 7px; position: relative; border-radius: 6px; }
+.ano + .ano.salto { margin-left: clamp(18px, 2.2vw, 40px); }
+.salto::before { content: ''; position: absolute; right: calc(100% + 7px); bottom: 21px; width: clamp(14px, 1.7vw, 32px); border-top: 2px dotted rgb(251 243 228 / .38); }
+.quanto { font: italic 900 15px/1 Archivo, sans-serif; color: var(--fraco); transition: color .2s; }
+.riscos { display: grid; }
+.riscos i { display: block; height: calc(var(--n) * var(--passo)); background: repeating-linear-gradient(to top, currentColor 0 max(var(--passo) - 1.5px, var(--passo) * .56), transparent 0 var(--passo)); color: rgb(251 243 228 / .30); transition: color .25s; }
+.riscos i.novas { color: rgb(251 243 228 / .62); }
+.quando { font-size: 14px; line-height: 1; font-weight: 560; color: var(--fraco); font-variant-numeric: tabular-nums; transition: color .2s; }
+.ano:hover .novas { color: var(--papel); } .ano:hover .quando, .ano:hover .quanto { color: var(--papel); }
+.ano[aria-pressed=true] .quando, .ano[aria-pressed=true] .quanto { color: var(--papel); }
+.ano[aria-pressed=true] .novas { color: var(--cor); }
+.ano[aria-pressed=true] .velhas { color: rgb(251 243 228 / .58); }
+.ano.meu .riscos i { min-height: calc(var(--passo) * 2); }
+.ano.meu .riscos i.vazia { background: none; border: 1.5px dashed rgb(251 243 228 / .5); height: 26px; border-radius: 3px; }
+
+.dica { left: clamp(28px, 4.6vw, 104px); bottom: clamp(16px, 3.2vh, 34px); font-size: 14.5px; color: var(--fraco); }
+#cantos:not(:empty)::before { content: '·'; margin: 0 .45em 0 .2em; }
+.botoes { right: clamp(14px, 2vw, 34px); top: clamp(12px, 2.4vh, 28px); display: flex; gap: 6px; }
+.botoes button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(11 13 20 / .42); color: var(--papel); cursor: pointer; display: grid; place-items: center; transition: background .2s; }
+.botoes button:hover { background: rgb(11 13 20 / .75); }
+.botoes svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#som path:first-child, .tocar { fill: currentColor; }
+#som[aria-pressed=false] .onda, #som[aria-pressed=true] .mudo, #pausa[aria-pressed=false] .tocar, #pausa[aria-pressed=true] .pausar { display: none; }
+:focus-visible { outline: 2.5px solid var(--papel); outline-offset: 3px; }
+
+/* o disco em branco: a lista de quem visita */
+#caderno { margin-top: 18px; user-select: text; -webkit-user-select: text; }
+#caderno[hidden] { display: none; }
+.disco #total { font-size: clamp(76px, min(8.4vw, 15vh), 176px); } .disco #nota { min-height: 0; margin-top: .8em; } .disco main { gap: clamp(14px, 3vh, 40px); padding-bottom: 9vh; }
+#caderno label { display: block; font-size: 14.5px; color: var(--fraco); margin-bottom: 7px; }
+.linha { display: flex; gap: 8px; max-width: 420px; }
+.linha input { flex: 1; min-width: 0; font: inherit; font-size: 17px; color: #16181f; background: var(--papel); border: 0; border-radius: 8px; padding: 11px 13px; }
+.linha input::placeholder { color: #6a655c; }
+.linha button { font: inherit; font-weight: 650; color: #16181f; background: var(--cor); border: 0; border-radius: 8px; padding: 0 18px; cursor: pointer; }
+.acoes { margin-top: 12px; display: flex; gap: 18px; }
+.acoes button { font: inherit; font-size: 14.5px; color: var(--fraco); background: none; border: 0; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(251 243 228 / .4); }
+.acoes button:hover { color: var(--papel); }
+.aviso { position: fixed; inset: auto 0 0; padding: 20px; text-align: center; }
+
+/* ------------------------------------------------ celular e janela em pé: título na parede de cima, anos no móvel */
+@media (max-aspect-ratio: 115/100) {
+  :root { --passo: clamp(1.7px, .27vh, 4px); }
+  main { left: max(18px, env(safe-area-inset-left)); right: 18px; width: auto; justify-content: space-between; padding: max(18px, calc(env(safe-area-inset-top) + 8px)) 0 max(38px, calc(env(safe-area-inset-bottom) + 34px)); gap: 0; }
+  h1 { font-size: clamp(16px, 5.3vw, 40px); }
+  #total { font-size: 4.5em; margin: 0 0 .08em -.05em; line-height: .8; }
+  .frase { white-space: nowrap; } .disco .frase { font-size: .85em; } .disco #total { font-size: 4.5em; } .disco main { gap: 0; padding-bottom: max(38px, calc(env(safe-area-inset-bottom) + 34px)); }
+  #nota { margin-top: .5em; font-size: clamp(14.5px, 3.9vw, 20px); line-height: 1.38; max-width: 34ch; min-height: 2.76em; }
+  .anos { gap: 10px; max-width: 560px; width: 100%; margin: 0 auto; }
+  .ano { max-width: none; padding: 6px 0; gap: 5px; }
+  .dica { left: 18px; right: 18px; bottom: max(12px, env(safe-area-inset-bottom)); font-size: 13.5px; text-align: center; }
+  .botoes { top: max(12px, env(safe-area-inset-top)); right: 12px; gap: 4px; }
+  #caderno { margin-top: 10px; }
+  #caderno label { display: none; }
+  .acoes { margin-top: 6px; }
+}
+/* janela baixa: a lista de quem visita ocupa o lugar da frase */
+@media (max-height: 700px) and (min-aspect-ratio: 115/100) { .disco #nota, #caderno label { display: none; } }
+/* celular deitado */
+@media (max-height: 520px) and (min-aspect-ratio: 115/100) {
+  :root { --passo: 2px; }
+  main { left: max(24px, env(safe-area-inset-left)); justify-content: space-between; gap: 8px; padding: 14px 0 6px; } .disco main { padding: 14px 0 6px; gap: 6px; }
+  #total, .disco #total { font-size: 62px; } h1 { font-size: 20px; } #nota { font-size: 14px; line-height: 1.35; margin-top: .5em; min-height: 0; } .dica { display: none; }
+  .ano { padding: 4px 0; gap: 4px; } #caderno { margin-top: 9px; } .acoes { margin-top: 0; } .linha input { padding: 6px 11px; } .disco { --passo: 1.6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
