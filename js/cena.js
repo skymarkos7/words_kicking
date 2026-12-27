@@ -6,7 +6,7 @@ import * as S from './sombras.js';
 import { Enquadre, TUBO, RECUO, CURVA } from './enquadre.js';
 import { CELULA, COLUNAS, LINHAS, CORPO, BORDA } from './letras.js';
 
-const POR_LETRA = 24, LETRAS = 1400;
+const POR_LETRA = 24, LETRAS = 1600;
 
 export class Cena extends Enquadre {
   graos = 1;                                                     // granulado de filme; 0 para gravar o GIF, que não gosta de ruído
@@ -67,7 +67,7 @@ export class Cena extends Enquadre {
     const { gl, m, prog } = this; if (!m) return;
     const f = this.foto, T = this.tela, [de, para] = this.par ? [T[0], T[1]] : [T[1], T[0]]; this.par = !this.par;
     // 1. a imagem da TV, por cima do resto da anterior
-    gl.disable(gl.BLEND); this.#para(para); this.#usar(prog.resto); this.#tex('uDe', de.t, 0); const g = (s) => Math.exp(-e.dt / s); gl.uniform3f(prog.resto.u.uGuarda, g(0.050), g(0.042), g(0.060)); this.#cheio(-1);
+    gl.disable(gl.BLEND); this.#para(para); this.#usar(prog.resto); this.#tex('uDe', de.t, 0); const g = (s) => (e.dt ? Math.exp(-e.dt / s) : 0); gl.uniform3f(prog.resto.u.uGuarda, g(0.050), g(0.042), g(0.060)); this.#cheio(-1);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.#letras(prog.chapada, e.tv, TUBO.w, TUBO.h, -1, false, 1);
     if (e.osd) this.#colar(e.osd, para);
     // 2. o halo dela

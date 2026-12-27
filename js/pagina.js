@@ -10,10 +10,11 @@ import { tom, css, longe } from './cores.js';
 
 const $ = (s) => document.querySelector(s), acaso = (a, b) => a + Math.random() * (b - a), limita = (v, a, b) => Math.min(b, Math.max(a, v)), suave = (t) => t * t * (3 - 2 * t);
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const LISTA = anos(), MEU = 'you', NA_TV = 26, LEQUE = [-110, -72, -36, 0, 36, 72, 110];   // quantas cabem na TV; os tons em uso, em volta do tom do momento
+const LISTA = anos(), MEU = 'you', NA_TV = 26, NA_SALA = 90, LEQUE = [-110, -72, -36, 0, 36, 72, 110];   // quantas cabem na TV e na sala; os tons em uso, em volta do tom do momento
 const guarda = { ler: (k, v) => { try { return JSON.parse(localStorage.getItem('wk_' + k)) ?? v; } catch { return v; } }, por: (k, v) => { try { localStorage.setItem('wk_' + k, JSON.stringify(v)); } catch { /* sem espaço ou proibido: segue sem guardar */ } } };
 
-let minhas = guarda.ler('minhas', []), cantos = guarda.ler('cantos', 0);
+const soTextos = (v) => (Array.isArray(v) ? v.filter((t) => typeof t === 'string' && t.trim()) : []);
+let minhas = soTextos(guarda.ler('minhas', [])), cantos = +guarda.ler('cantos', 0) || 0, pronta = false, pedido = null;
 const est = { ano: null, parado: calmo, tempo: 0, lento: 1, lamp: 0, acesa: true, vivo: 0, chuvisco: 1, centro: 300, sus: 0, foco: [0, 0], tremor: 0, olhar: [0, 0], mira: [0, 0], onda: [], confete: [], fila: [], falta: 0, tamTV: 60, tamFora: 40, sujo: true, proxima: 9, osd: 0, recado: null };
 const tv = [], fora = [], som = new Som();
 let cena, letras, campoTV, campoFora, roteiro = [];
@@ -45,30 +46,37 @@ function nascer(texto, onde) {
 function ir(ano, { sozinho = false } = {}) {
   if (!sozinho) roteiro = [];
   const antes = est.ano; est.ano = ano; est.fila = []; est.osd = 3.4; est.sujo = true; if (antes !== null) est.chuvisco = calmo ? 0 : 0.9;
-  const quer = textos(ano).slice(-90), dentro = new Set(quer.slice(0, NA_TV)), saem = new Set(quer.slice(NA_TV));
+  const quer = textos(ano).slice(-NA_SALA), dentro = new Set(quer.slice(0, NA_TV)), saem = new Set(quer.slice(NA_TV));
   for (const p of tv) if (!dentro.has(p.texto)) p.some ||= 0.001;
   for (const p of fora) if (!saem.has(p.texto)) p.some ||= 0.001;
   const tem = (l, t) => l.some((p) => p.texto === t && !p.some);
   for (const t of dentro) if (!tem(tv, t)) est.fila.push([t, 'tv']);
   for (const t of saem) if (!tem(fora, t)) est.fila.push([t, 'fora']);
   est.falta = antes === null ? 0.5 : 0.35; tamanhos(); rotulos(); contar();
-  if (est.parado) { for (const [t, o] of est.fila.splice(0)) nascer(t, o); assentar(); }
+  if (est.parado) { for (const [t, o] of est.fila.splice(0)) nascer(t, o); muros(); assentar(); setTimeout(() => { if (est.parado) { est.osd = 0; est.sujo = true; } }, 3400); }
 }
 
 /** Parado, ninguém nasce aos poucos: coloca todo mundo já espalhado. */
 function assentar() {
-  for (const l of [tv, fora]) for (let i = l.length - 1; i >= 0; i--) { const p = l[i]; if (p.some) { (l === tv ? campoTV : campoFora).tirar(p.corpo); l.splice(i, 1); } else { p.z = p.op = p.corpo.escala = 1; p.q = p.vq = 0; p.brilho = 1; } }
-  est.tamTV = est.alvoTV; est.tamFora = est.alvoFora; est.chuvisco = 0; medidasDosCorpos();
-  for (const p of fora) { [p.corpo.x, p.corpo.y] = campoFora.vaga(p.corpo.w, p.corpo.h); p.corpo.giro = 0; } for (let i = 0; i < 90; i++) { campoTV.andar(1 / 60); campoFora.andar(1 / 60); }
+  for (const l of [tv, fora]) for (let i = l.length - 1; i >= 0; i--) { const p = l[i]; if (p.some) { (l === tv ? campoTV : campoFora).tirar(p.corpo); l.splice(i, 1); } else { p.z = p.op = p.corpo.escala = 1; p.saindo = false; } }
+  est.tamTV = est.alvoTV; est.tamFora = est.alvoFora; medidasDosCorpos(); est.arrumando = true;
+  for (const { corpo: c } of fora) { [c.x, c.y] = campoFora.vaga(c.w, c.h); c.giro = 0; } for (let i = 0; i < 90; i++) { campoTV.andar(1 / 60); campoFora.andar(1 / 60); }
+  for (const p of [...tv, ...fora]) { p.q = p.vq = 0; p.incl = [0, 0]; p.vincl = [0, 0]; p.brilho = 1; p.cor = p.alvo; }
+  est.arrumando = false; est.chuvisco = est.tremor = 0; est.vivo = 1; est.lamp = alvoLamp(); est.sujo = true;
 }
+
+/** Quanto mais palavras acesas na sala, menos o abajur precisa. */
+const alvoLamp = () => (est.acesa ? (0.92 - 0.46 * Math.min(1, (tv.length + fora.length) / 61)) * (1 - 0.8 * est.sus) : 0);
 
 /** O tamanho da letra sai da conta de quanto espaço existe para quantas palavras. */
 function tamanhos() {
-  const l = textos(est.ano).slice(-90), a = l.slice(0, NA_TV), b = l.slice(NA_TV), cheio = 0.18 + 0.12 * Math.min(1, a.length / NA_TV);
+  const l = textos(est.ano).slice(-NA_SALA), a = l.slice(0, NA_TV), b = l.slice(NA_TV), cheio = 0.18 + 0.12 * Math.min(1, a.length / NA_TV);
   est.alvoTV = limita(Math.sqrt(cheio * TUBO.w * TUBO.h / area(a)), 20, 74);
   const livre = innerWidth * innerHeight - campoFora.muros.reduce((s, m) => s + m.w * m.h, 0), pe = cena.qual === 'p';
   if (b.length) est.alvoFora = limita(Math.sqrt((pe ? 0.21 : 0.15) * livre / area(b)), pe ? 10.5 : 14, 88);
   else est.alvoFora ??= 40;
+  const maior = (lista) => Math.max(0.1, ...lista.map((t) => (letras.palavra(t)?.w ?? 0) + 0.1));                         // a mais comprida ainda tem de caber
+  est.alvoTV = Math.min(est.alvoTV, 0.92 * TUBO.w / maior(a)); if (b.length) est.alvoFora = Math.min(est.alvoFora, 0.9 * innerWidth / maior(b));
 }
 
 function medidasDosCorpos() {
@@ -79,6 +87,7 @@ function medidasDosCorpos() {
 function avisar(lugar) {
   const naTV = lugar === 'tv';
   return (tipo, d) => {
+    if (est.arrumando) return;
     const lado = (naTV ? cena.daTV(d.x, d.y).x : d.x) / innerWidth * 2 - 1, p = d.p?.dona;
     if (tipo === 'parede' || tipo === 'muro') {
       if (!p) return; novaCor(p); p.brilho = Math.max(p.brilho, 1.75); const f = Math.min(1.6, d.forca / (naTV ? campoTV : campoFora).ritmo);
@@ -98,7 +107,7 @@ function canto(d) {
   for (let i = 0; i < 46; i++) { const a = rumo + acaso(-1.15, 1.15), v = acaso(260, 1150) * escala, h = (est.centro + acaso(-130, 130) + 360) % 360; est.confete.push({ desenho: letras.palavra(sopa[Math.floor(Math.random() * sopa.length)]), x: o.x, y: o.y, vx: Math.cos(a) * v + dx * 0.12, vy: Math.sin(a) * v + dy * 0.1 - 260 * escala, giro: acaso(-1, 1), vg: acaso(-9, 9), tam: acaso(15, 40) * Math.max(0.72, escala), cor: tom(h), vida: acaso(1.5, 2.5), g: 1150 * escala }); }
 }
 
-function recado(texto, dura) { est.recado = texto; est.recadoAte = est.tempo + dura; est.sujo = true; }
+function recado(texto, dura) { est.recado = texto; est.recadoAte = est.tempo + dura; est.sujo = true; if (est.parado) setTimeout(() => { if (est.parado && est.recado === texto) { est.recado = null; est.sujo = true; } }, dura * 1000); }
 const mostrarCantos = () => { $('#cantos').textContent = cantos ? `${cantos} perfect corner${cantos > 1 ? 's' : ''} so far` : ''; };
 
 // ---------------------------------------------------------------- chutar
@@ -120,24 +129,25 @@ function em(x, y) {
 }
 
 // digitar uma palavra também chuta
-let digitado = '', limpar = 0;
+let digitado = '', relogio = 0, ultimaLetra = -1e6;
+const naSala = () => [...tv, ...fora].filter((p) => !p.some), igual = (t) => naSala().find((p) => p.texto.toLowerCase() === t), comeca = (t, menos) => naSala().some((p) => p !== menos && p.texto.toLowerCase().startsWith(t));
 function tecla(e) {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input')) return;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const l = [...LISTA.map((a) => a.ano), MEU], i = l.indexOf(est.ano) + (e.key === 'ArrowRight' ? 1 : -1); if (l[i] !== undefined) ir(l[i]); e.preventDefault(); return; }
-  const todas = [...tv, ...fora].filter((p) => !p.some), comeca = (s) => todas.some((p) => p.texto.toLowerCase().startsWith(s));
-  if (e.key === ' ' && !(digitado && comeca(digitado + ' '))) { if (e.target.closest?.('button')) return; alternarPausa(); e.preventDefault(); return; }
+  const noBotao = !!e.target.closest?.('button'), espaco = e.key === ' ';
+  if (espaco && !digitado) { if (noBotao) return; e.preventDefault(); if (!e.repeat && e.timeStamp - ultimaLetra > 900) alternarPausa(); return; }   // sozinho, pausa; logo depois de uma palavra, não é nada
+  if (espaco) e.preventDefault(); if (e.key === 'Enter' && noBotao) return;
   if (e.key === 'Escape' || e.key === 'Backspace') digitado = e.key === 'Escape' ? '' : digitado.slice(0, -1);
-  else if (e.key === 'Enter') { if (digitado && !e.target.closest?.('button')) julgar(); return; }
-  else if (e.key.length === 1 && /[\p{L}'\- ]/u.test(e.key)) digitado = (digitado + e.key.toLowerCase()).slice(-18); else return;
-  const p = todas.find((q) => q.texto.toLowerCase() === digitado);
-  if (p) { chutar(p, undefined, undefined, 1.15); if (!todas.some((q) => q !== p && q.texto.toLowerCase().startsWith(digitado))) digitado = ''; }
-  limpar = 1.5; est.sujo = true;
+  else if (e.key === 'Enter' || (espaco && igual(digitado) && !comeca(`${digitado} `))) { if (digitado) julgar(); }
+  else if (e.key.length === 1 && /[\p{L}'\- ]/u.test(e.key)) digitado = (digitado + e.key.toLowerCase()).slice(-24); else return;
+  const p = digitado.length > 1 && igual(digitado); if (p) { chutar(p, undefined, undefined, 1.15); if (!comeca(digitado, p)) digitado = ''; }   // de uma letra só ("I") espera: pode ser o começo de outra
+  ultimaLetra = e.timeStamp; clearTimeout(relogio); relogio = setTimeout(() => { if (digitado) julgar(); est.sujo = true; }, igual(digitado) ? 600 : 1500); est.sujo = true;
 }
 
-/** Terminou de escrever e a palavra não está na sala: diz em que ano ela chega, se chega. */
+/** Terminou de escrever: chuta a de uma letra só, ou diz em que ano a palavra chega, se chega. */
 function julgar() {
-  const t = digitado.trim(); digitado = ''; if (t.length < 2 || [...tv, ...fora].some((p) => p.texto.toLowerCase() === t)) return;
-  const a = LISTA.find((x) => x.novas.some((n) => n.toLowerCase() === t)); recado(`${t.toUpperCase()}? ${a && a.ano > est.ano ? 'IN ' + a.ano : 'NOT YET'}`, 2.2);
+  const t = digitado.trim(), p = igual(t); digitado = ''; if (p && t.length === 1) chutar(p, undefined, undefined, 1.15); if (p || t.length < 2) return;
+  const a = LISTA.find((x) => x.novas.some((n) => n.toLowerCase() === t)); recado(`${t.toUpperCase()}? ${a && a.ano > est.ano ? `IN ${a.ano}` : 'NOT YET'}`, 2.2);
 }
 
 // ---------------------------------------------------------------- textos da página
@@ -147,7 +157,7 @@ function montarAnos() {
   for (const a of [...LISTA, { ano: MEU, novas: minhas, total: minhas.length }]) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'ano' + (antes && a.ano - antes > 1 ? ' salto' : '') + (a.ano === MEU ? ' meu' : '') });
     b.innerHTML = '<span class="quanto"></span><span class="riscos" aria-hidden="true"><i class="novas"></i><i class="velhas"></i></span><span class="quando"></span>';
-    b.querySelector('.quando').textContent = a.ano; b.dataset.muro = ''; b.onclick = () => ir(a.ano); caixa.append(b); botoes.set(a.ano, b); antes = a.ano === MEU ? null : a.ano;
+    b.querySelector('.quando').textContent = a.ano; b.dataset.muro = ''; b.onclick = (e) => { if (pronta) ir(a.ano); else pedido = a.ano; if (e.detail) b.blur(); }; caixa.append(b); botoes.set(a.ano, b); antes = a.ano === MEU ? null : a.ano;
   }
   pintarAnos();
 }
@@ -168,7 +178,7 @@ function rotulos() {
 
 /** O número grande conta as palavras que já estão na sala. */
 function contar() {
-  const n = est.fila.length ? [...tv, ...fora].filter((p) => !p.some).length : textos(est.ano).length;
+  const todas = textos(est.ano).length, n = est.fila.length ? Math.max(0, todas - NA_SALA) + [...tv, ...fora].filter((p) => !p.some).length : todas;
   $('#total').textContent = n; $('.frase').textContent = `word${n === 1 ? '' : 's'} ${est.ano === MEU ? 'you know that you know' : 'I know that I know'}`; mostrador(n);
 }
 
@@ -191,8 +201,12 @@ function pintarOSD() {
 // ---------------------------------------------------------------- janela
 let qualidade = 1;
 async function medir() {
-  const w = innerWidth, h = innerHeight, qual = w / h < 1.15 ? 'p' : 'l'; if (cena.qual !== qual) await cena.carregar(qual);
-  cena.medir(w, h, Math.min(devicePixelRatio || 1, 2) * qualidade); campoFora.medir(w, h, (w * h) ** 0.5 * 0.085); muros(); est.sujo = true;
+  const w = innerWidth, h = innerHeight, qual = w / h < 1.15 ? 'p' : 'l', mudou = campoFora.w !== w || campoFora.h !== h;
+  if (cena.qual !== qual) {
+    await cena.carregar(qual).catch((e) => { if (!cena.qual) throw e; });                 // sem as fotos da outra posição, fica com as que já tem
+    if (w !== innerWidth || h !== innerHeight) return medir();                           // girou de novo enquanto elas vinham
+  }
+  cena.medir(w, h, Math.min(devicePixelRatio || 1, 2) * qualidade); campoFora.medir(w, h, (w * h) ** 0.5 * 0.085); muros(); est.sujo = true; if (est.parado && mudou && est.ano !== null) assentar();
 }
 
 /** O título, os anos e os botões seguram as palavras que estão do lado de fora. */
@@ -205,20 +219,23 @@ function muros() {
 
 const zoom = () => ({ x: est.foco[0], y: est.foco[1], k: 1 + 0.06 * est.sus });
 
-function alternarPausa(v = !est.parado) { est.parado = v; $('#pausa').ariaPressed = String(v); $('#pausa').ariaLabel = v ? 'Play' : 'Pause'; est.sujo = true; }
+function alternarPausa(v = !est.parado) { est.parado = v; $('#pausa').ariaPressed = String(v); est.sujo = true; }
 
 // ---------------------------------------------------------------- cada quadro
-let antes = 0, lentos = 0, medidos = 0;
+let antes = 0, medidos = 0, soma = 0, semCorte = 0, chega = false;
 function quadro(agora) {
   requestAnimationFrame(quadro);
   const real = Math.min((agora - antes) / 1000, 0.25), dt = Math.min(real, 0.05); antes = agora; if (est.parado && !est.sujo) return; est.sujo = false; ritmo(real);
   passo(est.parado ? 0 : dt); desenhar(est.parado ? 0 : dt);
 }
 
-/** Aparelho lento: desenha com menos pontos em vez de engasgar. */
+/** Aparelho lento: desenha com menos pontos em vez de engasgar. Se não adiantou (bateria economizando, por exemplo), volta e não insiste. */
 function ritmo(s) {
-  if (document.hidden || est.tempo < 3 || qualidade < 0.5) return; medidos++; if (s > 0.030) lentos++;
-  if (medidos === 90) { if (lentos > 50) { qualidade *= 0.75; medir(); } medidos = lentos = 0; }
+  if (chega || document.hidden || est.tempo < 3) return; soma += s; if (++medidos < 90) return;
+  const media = soma / medidos; medidos = soma = 0;
+  if (semCorte && media > semCorte * 0.85) { qualidade /= 0.75; chega = true; medir(); }
+  else if (media > 0.036 && qualidade > 0.5) { semCorte = media; qualidade *= 0.75; medir(); }
+  else semCorte = 0;
 }
 
 function passo(dt) {
@@ -226,14 +243,14 @@ function passo(dt) {
   // o ritmo da história
   if (roteiro.length && (roteiro[0].em -= dt) <= 0) ir(roteiro.shift().ano, { sozinho: true });
   est.falta -= dt; while (est.fila.length && est.falta <= 0) { const [t, o] = est.fila.shift(); nascer(t, o); est.falta += espera(o); } if (!est.fila.length) est.falta = Math.max(est.falta, 0);
-  if (est.osd > 0 && !est.fila.length) est.osd -= dt; if (est.recado && est.tempo > est.recadoAte) est.recado = null; if (digitado && (limpar -= dt) <= 0) julgar();
+  if (est.osd > 0 && !est.fila.length) est.osd -= dt; if (est.recado && est.tempo > est.recadoAte) est.recado = null;
   if ((est.proxima -= ds) <= 0 && !est.fila.length && !campoTV.cacada && tv.length && est.ano !== null) est.proxima = campoTV.cacar({ erro: Math.random() < 0.33 ? acaso(11, 20) : 0 }) ? 60 : 1.5;
   // suspense: a palavra da vez vai chegar no canto
   if (indo) { const c = campoTV.cacada; est.foco = Object.values(cena.daTV(c.cx * TUBO.w, c.cy * TUBO.h)); }
   if (!calmo) { est.sus += ((indo ? 1 : 0) - est.sus) * k(indo ? 0.45 : 0.32); est.lento += ((indo ? 0.36 : 1) - est.lento) * k(indo ? 0.22 : 0.12); }
   campoTV.andar(ds); campoFora.andar(ds);
   est.centro = (est.centro + dt * 4.2) % 360; est.vivo += (1 - est.vivo) * k(0.35); est.chuvisco = Math.max(0, est.chuvisco - dt * 2.1); est.tremor *= Math.exp(-dt * 9);
-  const cheia = Math.min(1, (tv.length + fora.length) / 61); est.lamp += ((est.acesa ? (0.92 - 0.46 * cheia) * (1 - 0.8 * est.sus) : 0) - est.lamp) * k(est.acesa ? 0.4 : 0.05);
+  est.lamp += (alvoLamp() - est.lamp) * k(est.acesa ? 0.4 : 0.05);
   est.tamTV += (est.alvoTV - est.tamTV) * k(0.25); est.tamFora += (est.alvoFora - est.tamFora) * k(0.3); medidasDosCorpos();
   for (const l of [tv, fora]) for (let i = l.length - 1; i >= 0; i--) {
     const p = l[i], c = p.corpo, vez = campoTV.cacada?.p === c;
@@ -269,26 +286,41 @@ function ouvir() {
   const c = $('#sala'), mudaMao = (a) => document.body.classList.toggle('sobre-palavra', !!a);
   c.addEventListener('pointermove', (e) => { est.mira = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; if (e.pointerType === 'mouse') { const a = em(e.clientX, e.clientY); sobre = a?.p ?? null; mudaMao(a); } });
   c.addEventListener('pointerleave', () => { sobre = null; mudaMao(null); est.mira = [0, 0]; });
-  c.addEventListener('pointerdown', (e) => { if (e.button) return; const a = em(e.clientX, e.clientY); if (!a) return; if (a.p) chutar(a.p, a.x, a.y); else if (a.lampada) { est.acesa = !est.acesa; est.sujo = true; } else ir(a.ano); });
+  c.addEventListener('pointerdown', (e) => { if (e.button) return; const a = em(e.clientX, e.clientY); if (!a) return; if (a.p) chutar(a.p, a.x, a.y); else if (a.lampada) { est.acesa = !est.acesa; if (est.parado) est.lamp = alvoLamp(); est.sujo = true; } else ir(a.ano); });
   addEventListener('keydown', tecla); let espera_; addEventListener('resize', () => { clearTimeout(espera_); espera_ = setTimeout(medir, 80); });
-  $('#som').onclick = () => { som.ligar(!som.ligado); $('#som').ariaPressed = String(som.ligado); $('#som').ariaLabel = som.ligado ? 'Mute' : 'Sound'; recado(som.ligado ? 'SOUND ON' : 'MUTE', 1.4); };
-  $('#pausa').onclick = () => alternarPausa(); addEventListener('hashchange', doEndereco); document.addEventListener('visibilitychange', () => { antes = performance.now(); });
-  $('#caderno').onsubmit = (e) => { e.preventDefault(); const i = $('#palavra'), n = novas(i.value.split(/[,;\n]+/).map((t) => t.trim().slice(0, 24)), new Set(minhas.map((x) => x.toLowerCase()))); i.value = ''; if (!n.length) return; minhas = [...minhas, ...n]; guarda.por('minhas', minhas); roteiro = []; for (const t of n) est.fila.push([t, minhas.indexOf(t) < NA_TV ? 'tv' : 'fora']); if (est.parado) alternarPausa(false); tamanhos(); rotulos(); contar(); };
+  const solta = (e) => { if (e.detail) e.currentTarget.blur(); };
+  $('#som').onclick = (e) => { som.ligar(!som.ligado); $('#som').ariaPressed = String(som.ligado); recado(som.ligado ? 'SOUND ON' : 'MUTE', 1.4); solta(e); };
+  $('#pausa').onclick = (e) => { alternarPausa(); solta(e); }; addEventListener('hashchange', doEndereco); document.addEventListener('visibilitychange', () => { antes = performance.now(); som.acordar(); }); addEventListener('pointerdown', () => som.acordar());
+  $('#palavra').onpaste = (e) => { const t = e.clipboardData?.getData('text') ?? '', i = e.target; if (!/\n/.test(t.trim())) return; e.preventDefault(); i.setRangeText(t.trim().split(/\s*\n\s*/).join(', '), i.selectionStart, i.selectionEnd, 'end'); };   // uma por linha também vale
+  $('#caderno').onsubmit = (e) => {
+    e.preventDefault(); const i = $('#palavra'), outra = soTextos(guarda.ler('minhas', [])), juntou = outra.length > minhas.length; if (juntou) minhas = outra;   // outra aba pode ter escrito
+    const n = novas(i.value.split(/[,;\n"[\]]+/).map((t) => t.trim().slice(0, 24)), new Set(minhas.map((x) => x.toLowerCase()))); i.value = ''; if (!n.length) return;
+    minhas = [...minhas, ...n]; guarda.por('minhas', minhas); roteiro = []; if (est.parado) alternarPausa(false); if (juntou || minhas.length > NA_SALA) return ir(MEU);
+    for (const t of n) est.fila.push([t, minhas.indexOf(t) < NA_TV ? 'tv' : 'fora']); tamanhos(); rotulos(); contar();
+  };
   $('#copiar').onclick = async (e) => { const t = JSON.stringify(minhas); try { await navigator.clipboard.writeText(t); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Could not copy'; } setTimeout(() => { e.target.textContent = 'Copy my list'; }, 1600); };
   $('#apagar').onclick = (e) => { if (e.target.dataset.certo !== '1') { e.target.dataset.certo = '1'; e.target.textContent = `Erase ${minhas.length} words?`; setTimeout(() => { e.target.dataset.certo = ''; e.target.textContent = 'Start over'; }, 3000); return; } minhas = []; guarda.por('minhas', minhas); e.target.dataset.certo = ''; e.target.textContent = 'Start over'; ir(MEU); };
-  c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+  c.addEventListener('webglcontextlost', (e) => {                      // recarrega duas vezes; se continuar caindo, segue sem a placa
+    e.preventDefault(); if (cena.plana) return; let n = 9; try { n = sessionStorage.wk_quedas = (+sessionStorage.wk_quedas || 0) + 1; } catch { /* sem onde contar */ }
+    if (n > 2) return semPlaca().then(medir); if (est.ano) history.replaceState(null, '', `#${est.ano}`); location.reload();
+  });
 }
 
-function doEndereco() { const h = decodeURIComponent(location.hash.slice(1)), ano = h === MEU ? MEU : LISTA.find((a) => String(a.ano) === h)?.ano; if (ano) ir(ano); return !!ano; }
+function doEndereco() { const h = location.hash.slice(1), ano = h === MEU ? MEU : LISTA.find((a) => String(a.ano) === h)?.ano; if (ano) ir(ano); return !!ano; }
+
+/** Sem placa de vídeo, ou sem as fotos dela: a sala numa foto só, com as palavras em texto. */
+async function semPlaca() {
+  const c = $('#sala'), n = new Plana(c); c.style.opacity = 0; await n.carregar(innerWidth / innerHeight < 1.15 ? 'p' : 'l'); cena = n; letras = new Letras();
+}
 
 async function comecar() {
   if (matchMedia('(hover: none)').matches) $('#como').textContent = 'Tap a word to kick it.';
   mostrarCantos(); montarAnos(); $('#pausa').ariaPressed = String(est.parado);
-  await Promise.all([document.fonts.load(FONTE, 'Words'), document.fonts.load('58px VT323', '2024')]);
-  try { cena = new Cena($('#sala')); } catch { const c = $('#sala'); c.replaceWith(c.cloneNode()); cena = new Plana($('#sala')); }   // sem placa de vídeo: a sala parada, com as palavras em texto
-  letras = new Letras(cena.gravarLetra); campoTV = new Campo({ ...TUBO, ritmo: 78, avisar: avisar('tv') }); campoFora = new Campo({ w: innerWidth, h: innerHeight, ritmo: 100, avisar: avisar('fora') });
-  await medir(); ouvir();
-  if (!doEndereco()) { if (calmo) ir(LISTA.at(-1).ano); else { ir(LISTA[0].ano, { sozinho: true }); roteiro = LISTA.slice(1).map((a, i) => ({ ano: a.ano, em: i ? 4.6 : 5.6 })); } }
+  await Promise.allSettled([document.fonts.load(FONTE, 'Words'), document.fonts.load('58px VT323', '2024')]);                 // sem as fontes, segue com as do aparelho
+  try { cena = new Cena($('#sala')); letras = new Letras(cena.gravarLetra); } catch { await semPlaca(); }
+  campoTV = new Campo({ ...TUBO, ritmo: 78, avisar: avisar('tv') }); campoFora = new Campo({ w: innerWidth, h: innerHeight, ritmo: 100, avisar: avisar('fora') });
+  try { await medir(); } catch { await semPlaca(); await medir(); } ouvir(); pronta = true;
+  if (pedido !== null) ir(pedido); else if (!doEndereco()) { if (calmo) ir(LISTA.at(-1).ano); else { ir(LISTA[0].ano, { sozinho: true }); roteiro = LISTA.slice(1).map((a, i) => ({ ano: a.ano, em: i ? 4.6 : 5.6 })); } }
   document.body.classList.add('pronta'); requestAnimationFrame((t) => { antes = t; quadro(t); });
 }
 

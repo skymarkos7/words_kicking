@@ -16,6 +16,9 @@ export class Som {
     if (sim) this.ctx?.resume(); else { this.ctx?.suspend(); window.speechSynthesis?.cancel(); }
   }
 
+  /** O celular cala o som depois de uma ligação ou da tela apagada: religa no próximo toque. */
+  acordar() { if (this.ligado && this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
+
   #toque(freq, dura, forca, { tipo = 'sine', cai = 1, lado = 0, quando = 0 } = {}) {
     const c = this.ctx, t = c.currentTime + quando, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner?.() ?? c.createGain();
     o.type = tipo; o.frequency.setValueAtTime(freq, t); if (cai !== 1) o.frequency.exponentialRampToValueAtTime(freq * cai, t + dura * 0.6);
