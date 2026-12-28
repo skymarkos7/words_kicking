@@ -4,9 +4,9 @@ As palavras em inglês que eu sei que sei, quicando dentro de uma TV velha.
 
 Cada ano tem mais palavras: 8 em 2015, 16 em 2022, 26 em 2023, 61 em 2024. Elas se batem, batem na borda e mudam de cor, como o logotipo do DVD. Em 2024 já não cabem na tela e saem quicando pela sala.
 
-**Ver: [skymarkos7.github.io/words_kicking](https://skymarkos7.github.io/words_kicking/)**
+**Ver: [words.marcos7.dev](https://words.marcos7.dev/)**
 
-[![A TV começa em 2015 com oito palavras. A cada ano entram mais, até que em 2024 elas estouram para fora da tela e uma acerta o canto perfeito](docs/palavras.gif)](https://skymarkos7.github.io/words_kicking/)
+[![A TV começa em 2015 com oito palavras. A cada ano entram mais, até que em 2024 elas estouram para fora da tela e uma acerta o canto perfeito](docs/palavras.gif)](https://words.marcos7.dev/)
 
 ## O que dá para fazer
 
