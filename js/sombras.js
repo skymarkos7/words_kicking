@@ -93,6 +93,35 @@ void main() {
   cor = vec4(revela(c) * a, a);
 }`;
 
+/** A nuvem de palavras em volta da TV: um retângulo por palavra, e o lugar dela sai de uma conta (a mesma de nuvem.js). */
+export const nuvemV = `#version 300 es
+layout(location = 0) in vec4 aSorte; layout(location = 1) in vec4 aFolha;
+uniform vec2 uTam, uFolhaTam, uTreme, uGiro; uniform float uVira, uTempo, uN, uJanela, uFaixa, uCorpo, uLetra, uForca, uOpaca; uniform vec4 uTv; uniform vec3 uZoom, uCores[7];
+out vec2 vUv, vLugar; flat out vec4 vCor; flat out float vAtras;
+void main() {
+  float i = float(gl_InstanceID), sai = clamp((uN - i) / uJanela, 0., 1.), e = 1. - pow(1. - sai, 3.), alta = step(uFaixa, i);
+  float r = mix(1.28 + 1.6 * aSorte.x, 1.2 + 2. * aSorte.x, alta), a = aSorte.y * 6.28318 + uTempo * .20 / r - (1. - e) * 2.4, g = aSorte.z * 2. - 1.;
+  float y = mix(g * abs(g) * .66, g * 1.6, alta) + .03 * sin(uTempo * .8 + aSorte.w * 40.), c = cos(uGiro.x), d = sin(uGiro.x);
+  vec3 p = vec3(cos(a) * r, y, sin(a) * r); float z = p.z * c - p.y * d, k = uGiro.y / (uGiro.y - z);
+  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), centro = uTv.xy + vec2(p.x, p.y * c + p.z * d) * k * uTv.z * e;
+  float tam = max(uLetra * pow(k, 1.5) * (.72 + .6 * aSorte.w), 2.) * mix(.2, 1., e), v = (aSorte.w - .5) * .34;
+  vec2 m = (q - .5) * aFolha.zw / uCorpo * tam; vLugar = centro + mat2(cos(v), sin(v), -sin(v), cos(v)) * m;
+  vUv = (aFolha.xy + q * aFolha.zw) / uFolhaTam; vAtras = step(z, 0.) * step(.6, e);
+  vCor = vec4(uCores[int(fract(aSorte.w * 91.7) * 7.)] * mix(.6, 1.5, smoothstep(.62, 1.5, k)) * uForca, smoothstep(0., .12, sai) * mix(.7, 1., smoothstep(.55, 1.1, k)) * uOpaca * (1. - smoothstep(2., 2.9, k)));
+  vec2 t = (vLugar - uZoom.xy) * uZoom.z + uZoom.xy - uTreme; gl_Position = vec4(t.x / uTam.x * 2. - 1., (1. - t.y / uTam.y * 2.) * uVira, 0., 1.);
+}`;
+
+export const nuvemF = `${comum}
+uniform sampler2D uFolha; uniform vec4 uMuros[14]; uniform vec2 uPiso[14]; uniform int uQuantos; uniform vec4 uTv;
+in vec2 vUv, vLugar; flat in vec4 vCor; flat in float vAtras; out vec4 cor;
+float caixa(vec2 p, vec2 meio, float r) { vec2 q = abs(p) - meio + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+void main() {
+  float a = smoothstep(.06, .62, texture(uFolha, vUv).r) * vCor.a; if (a < .008) discard;
+  a *= mix(1., smoothstep(-3., 4., caixa(vLugar - uTv.xy, uTv.zw, uTv.z * .12)), vAtras);      // quem passa por trás da TV some
+  for (int i = 0; i < 14; i++) { if (i >= uQuantos) break; vec2 h = uMuros[i].zw * .5; a *= mix(uPiso[i].x, 1., smoothstep(0., uPiso[i].y, caixa(vLugar - uMuros[i].xy - h, h, 6.))); }   // e o texto continua legível
+  cor = vec4(revela(vCor.rgb) * a, a * .8);
+}`;
+
 /** A sala inteira: quatro fotos somadas, a imagem da TV atrás do vidro e o mostrador do aparelho. */
 export const sala = `${comum}
 uniform sampler2D uLamp, uFill, uTv, uFrente, uLuzTv, uLuzFrente, uFundo, uMasc, uTela, uBrilho, uFora, uVisor;

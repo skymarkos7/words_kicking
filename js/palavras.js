@@ -9,12 +9,18 @@ export const yearData = {
   2024: ["Dog", "Cat", "Bird", "Fish", "Turtle", "Rabbit", "Car", "Hand", "Bicycle", "Motorcycle", "Bus", "Truck", "Train", "Airplane", "Numbers", "Air", "Boat", "Helicopter", "Subway", "Us", "They", "Tree", "Chair", "Fan", "Computer", "Door", "Television", "How", "Where", "People", "Person", "Laptop", "Padlock", "Garden", "Gate", "Am", "Be", "Light", "Table", "Foot", "Shoes", "Glass", "Hair", "Head", "Finger"],
 };
 
+// Depois de 2024 a lista não cabe mais num arquivo: aqui vai só o número redondo que já passou. Para atualizar, troque o de "today".
+// Na sala, palavras comuns do inglês (comuns.js) ocupam o lugar das que eu não anotei.
+export const mais = { 2025: 4000, today: 7000 };
+
 // Uma frase por ano, sobre o que entrou naquela vez.
 export const notes = {
   2015: "I, you, love, an apple and four colours. That was all of it.",
   2022: "Seven years later: four fruits, a hand, a foot, numbers and air.",
   2023: "Ten new words. Every one of them is an animal.",
   2024: "Ten ways to get around, and they no longer fit on the TV.",
+  2025: "I stopped writing them down. Common English words stand in for mine.",
+  today: "Still learning, and now they barely fit in the room.",
 };
 
 const chave = (p) => p.trim().toLowerCase();
@@ -35,3 +41,6 @@ export function anos(dados = yearData) {
     return { ano, novas: lista, total: sei.size };
   });
 }
+
+/** A história inteira: os anos com lista e, depois deles, os que só têm um "mais de tantas". */
+export const historia = () => [...anos(), ...Object.entries(mais).map(([ano, total]) => ({ ano: Number(ano) || ano, novas: [], total, mais: true }))];

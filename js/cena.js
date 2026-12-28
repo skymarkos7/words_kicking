@@ -5,6 +5,7 @@
 import * as S from './sombras.js';
 import { Enquadre, TUBO, RECUO, CURVA } from './enquadre.js';
 import { CELULA, COLUNAS, LINHAS, CORPO, BORDA } from './letras.js';
+import * as N from './nuvem.js';
 
 const POR_LETRA = 24, LETRAS = 1600;
 
@@ -15,7 +16,7 @@ export class Cena extends Enquadre {
     super(); const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('sem WebGL2');
     Object.assign(this, { canvas, gl, meio: !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')), fotos: {} });
-    this.prog = { luz: this.#programa(S.cheio, S.luz), borrar: this.#programa(S.cheio, S.borrar), resto: this.#programa(S.cheio, S.resto), sala: this.#programa(S.cheio, S.sala), chapada: this.#programa(S.letraV, S.chapadaF), acrilico: this.#programa(S.letraV, S.acrilicoF) };
+    this.prog = { luz: this.#programa(S.cheio, S.luz), borrar: this.#programa(S.cheio, S.borrar), resto: this.#programa(S.cheio, S.resto), sala: this.#programa(S.cheio, S.sala), chapada: this.#programa(S.letraV, S.chapadaF), acrilico: this.#programa(S.letraV, S.acrilicoF), nuvem: this.#programa(S.nuvemV, S.nuvemF) };
     // letras: um retângulo por letra, dados num buffer só
     this.dados = new Float32Array(LETRAS * POR_LETRA); this.buf = gl.createBuffer(); this.vao = gl.createVertexArray(); this.vazio = gl.createVertexArray();
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, this.dados.byteLength, gl.DYNAMIC_DRAW);
@@ -32,6 +33,29 @@ export class Cena extends Enquadre {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, CELULA, CELULA, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(CELULA * CELULA)); // apaga a letra que morava ali
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RED, gl.UNSIGNED_BYTE, dados);
   };
+
+  /** Pinta a folha da nuvem, algumas linhas por vez para a página não engasgar. `folga` espera o próximo quadro. */
+  async prepararNuvem(lista, faixa, folga = () => new Promise((f) => setTimeout(f, 12))) {
+    const { gl } = this, w = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)), c = Object.assign(document.createElement('canvas'), { width: w, height: N.LINHA * N.FAIXA }), x = c.getContext('2d', { willReadFrequently: true });
+    const { caixas, altura } = N.arrumar(lista, w, x), h = Math.ceil(altura / c.height) * c.height, t = this.#textura(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
+    for (let y = 0, i = 0; y < h; y += c.height) {
+      x.fillStyle = '#000'; x.fillRect(0, 0, w, c.height); x.fillStyle = '#fff'; for (; i < lista.length && caixas[i * 4 + 1] < y + c.height; i++) x.fillText(lista[i], caixas[i * 4] + 2, caixas[i * 4 + 1] - y + 14);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RED, gl.UNSIGNED_BYTE, c); await folga();
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    for (const [i, d] of [N.sorte(lista.length), caixas].entries()) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(i, 1); }
+    gl.bindVertexArray(null); this.nuvem = { t, vao, w, h, total: lista.length, faixa };
+  }
+
+  #nuvem(e, vira, z = { x: 0, y: 0, k: 1 }, tr = [0, 0]) {
+    const { gl, nuvem: v, prog: { nuvem: p } } = this, n = Math.min(v.total, Math.ceil(e.nuvem.n)), b = this.ret(this.m.tv), u = p.u, m = e.nuvem.muros.slice(0, 14); this.#usar(p); this.#tex('uFolha', v.t, 0);
+    gl.uniform2f(u.uTam, this.w, this.h); gl.uniform2f(u.uFolhaTam, v.w, v.h); gl.uniform2f(u.uTreme, ...tr); gl.uniform2f(u.uGiro, N.GIRO.deita, N.GIRO.longe); gl.uniform3f(u.uZoom, z.x, z.y, z.k); gl.uniform4f(u.uTv, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2);
+    for (const [k, x] of [['uVira', vira], ['uTempo', e.tempo], ['uN', e.nuvem.n], ['uJanela', N.JANELA], ['uFaixa', v.faixa], ['uCorpo', N.CORPO], ['uLetra', Math.max(3.6, b.w * 0.0142)], ['uForca', vira < 0 ? 0.3 : 0.7], ['uOpaca', 0.5]]) gl.uniform1f(u[k], x);
+    gl.uniform3fv(u['uCores[0]'], e.nuvem.cores.flat()); gl.uniform1i(u.uQuantos, m.length); gl.uniform4fv(u['uMuros[0]'], m.flatMap((r) => [r.x, r.y, r.w, r.h])); gl.uniform2fv(u['uPiso[0]'], m.flatMap((r) => (r.tv ? [0.05, 40] : [r.piso ?? 0.03, r.beira ?? 46])));
+    gl.bindVertexArray(v.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+  }
 
   async carregar(qual, base = 'img/') {
     if (!this.fotos[qual]) {
@@ -73,8 +97,8 @@ export class Cena extends Enquadre {
     // 2. o halo dela
     gl.disable(gl.BLEND); this.#borra(para, this.brilho, [[1, 1], [2.2, 2.2]]);
     // 3. as palavras de fora, chapadas e pequenas, só para o halo
-    this.#para(this.fora[0]); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const temFora = e.fora.length > 0;
-    if (temFora) { gl.enable(gl.BLEND); this.#letras(prog.chapada, e.fora, this.w, this.h, -1, false, 1); gl.disable(gl.BLEND); this.#borra(this.fora[0], this.fora, [[1.2, 1.2], [3, 3]]); }
+    this.#para(this.fora[0]); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const temNuvem = !!this.nuvem && e.nuvem?.n > 0, temFora = e.fora.length > 0 || temNuvem;
+    if (temFora) { gl.enable(gl.BLEND); if (temNuvem) this.#nuvem(e, -1); this.#letras(prog.chapada, e.fora, this.w, this.h, -1, false, 1); gl.disable(gl.BLEND); this.#borra(this.fora[0], this.fora, [[1.2, 1.2], [3, 3]]); }
     // 4. quanto de luz cada pedaço joga na sala
     this.#pesar(e);
     for (const [k, qual, grade, pesos] of [[0, 'luz-tv', m.gradeTV, this.pesos.tv], [1, 'luz-front', m.grade, this.pesos.frente]]) {
@@ -89,7 +113,7 @@ export class Cena extends Enquadre {
     gl.uniform2f(u.uPeso, e.luz.lamp, e.luz.fill); gl.uniform2f(u.uOlhar, (e.olhar?.[0] ?? 0) / f.w, (e.olhar?.[1] ?? 0) / f.h); gl.uniform2f(u.uRes, this.canvas.width, this.canvas.height); gl.uniform2f(u.uTubo, ...RECUO);
     gl.uniform1f(u.uGraos, this.graos); gl.uniform1f(u.uFundo0, m.fundo0); gl.uniform1f(u.uTempo, e.tempo % 100); gl.uniform1f(u.uChuvisco, e.chuvisco); gl.uniform1f(u.uLinhas, this.linhas); gl.uniform1f(u.uCurva, CURVA); gl.uniform1f(u.uLado, this.qual === 'l' ? 0.42 : 0); gl.uniform1f(u.uVivo, e.vivo); this.#cheio(1);
     // 6. as palavras que saíram
-    if (temFora) { gl.enable(gl.BLEND); this.#letras(prog.acrilico, e.fora, this.w, this.h, 1, true, 1, z, tr); gl.disable(gl.BLEND); }
+    if (temFora) { gl.enable(gl.BLEND); if (temNuvem) this.#nuvem(e, 1, z, tr); this.#letras(prog.acrilico, e.fora, this.w, this.h, 1, true, 1, z, tr); gl.disable(gl.BLEND); }
   }
 
   // ---------------------------------------------------------------- por dentro
@@ -117,6 +141,7 @@ export class Cena extends Enquadre {
     for (const p of e.tv) { const area = p.larg * p.alt * p.tam * p.tam * p.sx * p.sy, k = area / (TUBO.w * TUBO.h) * gx * gy * 0.42 * p.brilho * (p.op ?? 1) * e.luz.tv / 3; for (const s of [-0.33, 0, 0.33]) soma(alvo.tv, m.gradeTV, (p.x + s * p.larg * p.tam * Math.cos(p.giro)) / TUBO.w, (p.y + s * p.larg * p.tam * Math.sin(p.giro)) / TUBO.h, p.cor, k); }
     if (e.chuvisco > 0) for (let i = 0; i < gx * gy * 3; i++) alvo.tv[i] += e.chuvisco * 0.16 * (0.7 + 0.6 * Math.random()) * e.luz.tv;
     for (const p of e.fora) { const area = p.larg * p.alt * p.tam * p.tam * p.sx * p.sy, k = area / (f.w * f.h) * hx * hy * 0.42 * p.brilho * (p.op ?? 1) * e.luz.fora / 3; for (const s of [-0.33, 0, 0.33]) soma(alvo.frente, m.grade, (p.x + s * p.larg * p.tam * Math.cos(p.giro) - f.x) / f.w, (p.y + s * p.larg * p.tam * Math.sin(p.giro) - f.y) / f.h, p.cor, k); }
+    if (e.nuvem?.n > 0) { const b = this.ret(m.tv), q = Math.min(1, e.nuvem.n / 7000), cs = e.nuvem.cores; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283 + e.tempo * 0.13, r = 1.7; soma(alvo.frente, m.grade, (b.x + b.w / 2 + Math.cos(a) * r * b.w / 2 - f.x) / f.w, (b.y + b.h / 2 + Math.sin(a) * 0.62 * r * b.w / 2 - f.y) / f.h, cs[i % 7], 0.020 * q * e.luz.fora); } }
     if (e.onda) for (const o of e.onda) { for (let j = 0; j < hy; j++) for (let i = 0; i < hx; i++) { const x = f.x + (i + 0.5) / hx * f.w, y = f.y + (j + 0.5) / hy * f.h, r = Math.hypot(x - o.x, y - o.y) / Math.hypot(this.w, this.h), w = Math.exp(-(((r - o.raio) / 0.16) ** 2)) * o.forca; for (let c = 0; c < 3; c++) alvo.frente[(j * hx + i) * 3 + c] += o.cor[c] * w; } for (let i = 0; i < gx * gy; i++) for (let c = 0; c < 3; c++) alvo.tv[i * 3 + c] += o.cor[c] * o.forca * Math.max(0, 1 - o.raio * 2.4); }
     const k = 1 - Math.exp(-e.dt / 0.11);
     for (const n of ['tv', 'frente']) for (let i = 0; i < 72; i++) this.pesos[n][i] += (alvo[n][i] - this.pesos[n][i]) * (e.dt ? k : 1);
